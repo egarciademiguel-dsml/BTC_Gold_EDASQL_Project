@@ -53,33 +53,36 @@ def load_gold(raw_dir: Path) -> pd.DataFrame:
     path = raw_dir / GOLD_FILE
     if not path.exists():
         raise FileNotFoundError(f"Gold file not found: {path}")
-    gold = pd.read_csv(path)
-    gold.columns = [c.strip() for c in gold.columns]
-    if "Date" not in gold.columns and "date" not in [c.lower() for c in gold.columns]:
-        raise ValueError("Gold file must include a Date column.")
 
-    # Standardize
-    if "Date" in gold.columns:
-        gold = gold.rename(columns={"Date": "date"})
-    elif "date" in gold.columns:
-        pass
-    # Find close column
-    close_col = None
-    for c in gold.columns:
-        if c.lower() == "close":
-            close_col = c
-            break
-        if c.lower() in {"price", "gold_close", "close_price"}:
-            close_col = c
-            break
-    if close_col is None:
-        raise ValueError("Gold file must include a Close (or Price) column.")
-    gold = gold.rename(columns={close_col: "gold_close"})
+    # Your XAUUSD.csv is whitespace-separated (not comma-separated)
+    gold = pd.read_csv(path, sep=r"\s+", engine="python")
 
-    gold["date"] = pd.to_datetime(gold["date"], errors="coerce").dt.date
-    gold = gold.dropna(subset=["date", "gold_close"])
-    gold = gold[["date", "gold_close"]].copy()
-    return gold
+    # Expect columns: Date Timestamp Open High Low Close Volume
+    required = {"Date", "Timestamp", "Close"}
+    if not required.issubset(set(gold.columns)):
+        raise ValueError(f"Gold file columns unexpected. Found: {list(gold.columns)}")
+
+    # Build UTC datetime from Date + Timestamp
+    # Date format: YYYYMMDD, Timestamp: HH:MM:SS
+    dt = pd.to_datetime(
+        gold["Date"].astype(str) + " " + gold["Timestamp"].astype(str),
+        format="%Y%m%d %H:%M:%S",
+        errors="coerce",
+        utc=True,
+    )
+    if dt.isna().any():
+        raise ValueError("Gold datetime parsing failed for some rows.")
+
+    gold = gold.assign(datetime=dt).set_index("datetime").sort_index()
+
+    # Resample to daily close
+    gold_daily = gold.resample("D").agg(gold_close=("Close", "last")).dropna()
+
+    gold_daily = gold_daily.reset_index()
+    gold_daily["date"] = pd.to_datetime(gold_daily["datetime"]).dt.date
+    gold_daily = gold_daily[["date", "gold_close"]].copy()
+
+    return gold_daily
 
 
 def main() -> None:
