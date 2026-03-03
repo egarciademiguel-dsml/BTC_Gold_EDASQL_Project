@@ -1,0 +1,18 @@
+# virtual env
+.venv/
+
+# datasets / outputs
+data/raw/
+data/interim/
+data/processed/
+
+# notebooks
+.ipynb_checkpoints/
+
+# python
+__pycache__/
+*.pyc
+
+# editor / OS
+.vscode/
+.DS_Store
