@@ -31,7 +31,8 @@ python -m ipykernel install --user --name btc-gold-safehaven --display-name "Pyt
 - `XAUUSD.csv`
 
 ## Build the master table
-Run `notebooks/01_build_master.ipynb` or:
 ```bash
 python -m src.build_master
 ```
+# Check
+Run `notebooks/01_build_master_check.ipynb` or:

@@ -17,25 +17,38 @@ from .utils import ensure_datetime_utc
 
 
 def load_btc_1m(raw_dir: Path) -> pd.DataFrame:
+    # Find every year's BTC USDT dataset creating a list using glob.glob(). Sorted chronologically
     files = sorted(glob.glob(str(raw_dir / BTC_GLOB)))
+    # Error handling
     if not files:
         raise FileNotFoundError(f"No BTC files found in {raw_dir} matching {BTC_GLOB}")
+    # Create data frames from the list "files".
     frames = [pd.read_csv(f) for f in files]
+    # "btc"=actual data frame joining all the frames.
     btc = pd.concat(frames, ignore_index=True)
+    """ Summary: 
+    - argument: raw_dir = raw data path. raw_dir = DATA_RAW (config.py)
+    - find and create a list with files matching btc_usdt_kucoin_* (* being wild card)
+    - read each element in the list into a data frame
+    - concat to unite them
+    """
     # Expect columns: timestamp, open, high, low, close, volume, datetime
     expected = {"open", "high", "low", "close", "volume", "datetime"}
     missing = expected - set(map(str.lower, btc.columns))
     # Some files may use lowercase already; normalize columns
     btc.columns = [c.strip().lower() for c in btc.columns]
+    # The data frame btc (just created) has, at least, the expected columns
     if not expected.issubset(set(btc.columns)):
         raise ValueError(f"BTC columns missing. Expected at least {expected}. Found {set(btc.columns)}")
     return btc
 
 
 def build_btc_daily(btc_1m: pd.DataFrame) -> pd.DataFrame:
+    # Normalize into datetime format UTC
     btc_1m["datetime"] = ensure_datetime_utc(btc_1m["datetime"])
+    # Make datetime the index (in chronological order)
     btc_1m = btc_1m.set_index("datetime").sort_index()
-
+    # Reshape the sample time from 1 min to 1 day ("D", in UTC format). agg() as take the open value as first, high as max, and so on. Dropna in case there is no values for that day
     ohlcv = btc_1m.resample("D").agg(
         btc_open=("open", "first"),
         btc_high=("high", "max"),
@@ -43,8 +56,9 @@ def build_btc_daily(btc_1m: pd.DataFrame) -> pd.DataFrame:
         btc_close=("close", "last"),
         btc_volume=("volume", "sum"),
     ).dropna()
-
+    # Reset index as the datetime sampling has changed. Merging dataframse require columns. Rename it into date (as datetime=day now)
     ohlcv = ohlcv.reset_index().rename(columns={"datetime": "date"})
+    # Date column is a day type now (without hours and minutes)
     ohlcv["date"] = pd.to_datetime(ohlcv["date"]).dt.date
     return ohlcv
 
@@ -84,6 +98,23 @@ def load_gold(raw_dir: Path) -> pd.DataFrame:
 
     return gold_daily
 
+"""
+raw BTC CSVs
+        ↓
+load_btc_1m
+        ↓
+build_btc_daily
+        ↓
+btc_daily.csv
+
+raw gold dataset
+        ↓
+load_gold
+        ↓
+merge BTC + gold
+        ↓
+market_master_daily.csv
+"""
 
 def main() -> None:
     DATA_INTERIM.mkdir(parents=True, exist_ok=True)
@@ -101,6 +132,6 @@ def main() -> None:
     print(f"Wrote BTC daily: {btc_daily_path}")
     print(f"Wrote master table: {MASTER_OUT} ({len(master)} rows)")
 
-
+# Execution guard. Only run main() if this file is executed directly.
 if __name__ == "__main__":
     main()
