@@ -132,6 +132,6 @@ def main() -> None:
     print(f"Wrote BTC daily: {btc_daily_path}")
     print(f"Wrote master table: {MASTER_OUT} ({len(master)} rows)")
 
-# Execution guard. Only run main() if this file is executed directly.
+# Execution guard. Main() only runs if this file is executed directly.
 if __name__ == "__main__":
     main()

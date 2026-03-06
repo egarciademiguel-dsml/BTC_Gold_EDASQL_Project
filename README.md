@@ -35,4 +35,32 @@ python -m ipykernel install --user --name btc-gold-safehaven --display-name "Pyt
 python -m src.build_master
 ```
 # Check
-Run `notebooks/01_build_master_check.ipynb` or:
+Run "notebooks/01_build_master_check.ipynb"
+
+Section 1 — Descriptive analysis
+
+Volatility comparison
+
+Extreme return frequency
+
+Largest gains and losses
+
+Section 2 — Market structure
+
+Monthly volatility
+
+BTC–gold correlation
+
+Section 3 — Safe-haven behavior
+
+Gold performance during BTC crashes
+
+Gold during BTC rallies
+
+Section 4 — Risk-adjusted performance
+
+Sharpe ratio
+
+Return streaks
+
+Maximum drawdown
